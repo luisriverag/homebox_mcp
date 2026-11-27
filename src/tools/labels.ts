@@ -17,7 +17,7 @@ export const labelTools: ToolDef<any>[] = [
   defineTool({
     name: "labels_generate_qr_sheet",
     description:
-      `Generate a printable A4 PDF of QR-code labels in the original label-sheet layout: 5 per row in 40 mm cells, each a QR code linking to the entity's Homebox web page with "🛠️ luisriverag" (LABEL_BRANDING_TEXT) under it. Use this whenever the user asks for the QR code or QR label of anything in Homebox -- one item (a single id in itemIds) or many at once -- rather than qrcode_generate, which only returns a bare image. Combine any of: itemIds and locationIds (labels for those entities themselves), itemsInLocationIds (every item inside those locations, including inside nested containers), tagIds/tagNames (every item carrying those tags), and raw urls. Look ids up first (items_list, locations_list, tags_list). Duplicates are printed once; at most ${config.maxBulkActionItems} labels (MAX_BULK_ACTION_ITEMS). Set showNames to also print each name. Returns the PDF as native MCP document content alongside a JSON summary.`,
+      `Generate a printable A4 PDF of QR-code labels in the original label-sheet layout: 5 per row in 40 mm cells, each a QR code linking to the entity's Homebox web page with "🛠️ luisriverag" (LABEL_BRANDING_TEXT) under it. Use this whenever the user asks for the QR code or QR label of anything in Homebox -- one item (a single id in itemIds) or many at once -- rather than qrcode_generate, which only returns a bare image. Combine any of: itemIds and locationIds (labels for those entities themselves), itemsInLocationIds (every item inside those locations, including inside nested containers), tagIds/tagNames (every item carrying those tags), and raw urls. Look ids up first (items_list, locations_list, tags_list). Duplicates are printed once; at most ${config.maxBulkActionItems} labels (MAX_BULK_ACTION_ITEMS). Labels never show item names, only the QR and the branding. Returns the PDF as native MCP document content alongside a JSON summary.`,
     write: false,
     shape: {
       itemIds: z.array(safeId).max(500).optional().describe("Item UUIDs to include"),
@@ -39,12 +39,6 @@ export const labelTools: ToolDef<any>[] = [
         .optional()
         .describe("Raw Homebox web-UI URLs to include directly"),
       cols: z.number().int().min(1).max(10).optional().describe("Labels per row on the page. Default 5 (the original 40 mm cells)."),
-      showNames: z.boolean().optional().describe("Also print each item/location name before the branding text. Default false, as in the original labels."),
-      brandingText: z
-        .string()
-        .max(120)
-        .optional()
-        .describe('Text after the 🛠️, overriding LABEL_BRANDING_TEXT (default "luisriverag"); "" for none'),
     },
     handler: async ({
       itemIds = [],
@@ -54,8 +48,6 @@ export const labelTools: ToolDef<any>[] = [
       tagNames = [],
       urls = [],
       cols,
-      showNames,
-      brandingText,
     }) => {
       const maxLabels = config.maxBulkActionItems;
       const { entries: direct, notFound } = await resolveEntityLabelEntries([...itemIds, ...locationIds]);
@@ -103,7 +95,7 @@ export const labelTools: ToolDef<any>[] = [
         );
       }
 
-      const pdfBytes = await generateLabelSheetPdf(entries, { cols, brandingText, showNames });
+      const pdfBytes = await generateLabelSheetPdf(entries, { cols });
       const result: ToolContentResult = {
         kind: "tool-content",
         value: {

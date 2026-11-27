@@ -155,20 +155,15 @@ function truncateToWidth(text: string, font: PDFFont, size: number, maxWidth: nu
 export interface GenerateLabelSheetOptions {
   /** Labels per row on the A4 page. Default 5, the original 40 mm cells. */
   cols?: number;
-  /** Also print each entry's name before the branding text. Off by default, as in the original. */
-  showNames?: boolean;
-  /**
-   * Text appended to every caption after " · " (e.g. "luisriverag"). Defaults
-   * to LABEL_BRANDING_TEXT; pass "" for names only.
-   */
+  /** Text after the 🛠️. Defaults to LABEL_BRANDING_TEXT ("luisriverag"); "" for the emoji alone. */
   brandingText?: string;
 }
 
 /**
  * Render a printable A4 sheet of QR-code labels, one per entry, in a grid
  * with as many rows as fit the page, in the original label script's layout:
- * the QR code and under it "🛠️ <branding>" ("🛠️ <name> · <branding>" with
- * showNames).
+ * the QR code and under it "🛠️ <branding>". Entry names are never printed:
+ * the original labels carried only the QR and the branding.
  */
 export async function generateLabelSheetPdf(
   entries: LabelEntry[],
@@ -225,13 +220,8 @@ export async function generateLabelSheetPdf(
     }
     page.drawImage(qrImage, { x: centerX - qrSide / 2, y: qrBottom, width: qrSide, height: qrSide });
 
-    // "🛠️ luisriverag" (or "🛠️ <name> · luisriverag" with showNames). A long
-    // name is shortened before the branding so the branding stays visible.
-    const name = options.showNames ? entry.caption.trim() : "";
-    const suffix = name && branding ? ` · ${branding}` : branding;
-    const footer = name
-      ? truncateToWidth(name, font, FOOTER_FONT_SIZE, Math.max(0, maxTextWidth - font.widthOfTextAtSize(suffix, FOOTER_FONT_SIZE))) + suffix
-      : truncateToWidth(suffix, font, FOOTER_FONT_SIZE, maxTextWidth);
+    // "🛠️ luisriverag": the branding only, never the entry's name.
+    const footer = truncateToWidth(branding, font, FOOTER_FONT_SIZE, maxTextWidth);
     const textWidth = footer ? font.widthOfTextAtSize(footer, FOOTER_FONT_SIZE) : 0;
     const groupWidth = emojiSide + (footer ? emojiGap + textWidth : 0);
     const startX = centerX - groupWidth / 2;

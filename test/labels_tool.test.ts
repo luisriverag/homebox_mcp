@@ -139,3 +139,9 @@ test("labels_generate_qr_sheet explains an empty selection", async () => {
     homebox.get = original;
   }
 });
+
+test("labels_generate_qr_sheet offers no way to print names or change the branding per call", () => {
+  const shape = (tool("labels_generate_qr_sheet") as any).shape ?? {};
+  assert.equal("showNames" in shape, false);
+  assert.equal("brandingText" in shape, false);
+});

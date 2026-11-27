@@ -135,13 +135,10 @@ async function sheetText(bytes: Uint8Array): Promise<string> {
   return text;
 }
 
-test("generateLabelSheetPdf prints only the branding by default, never the item name", async () => {
-  const entry = [{ url: "https://example.com/item/1", caption: "Taladro Bosch 18V", kind: "item" as const }];
+test("generateLabelSheetPdf prints only the branding, never the item name", async () => {
+  const entry = [{ url: "https://example.com/item/1", caption: "Switch mk2", kind: "item" as const }];
 
-  const plain = await sheetText(await generateLabelSheetPdf(entry));
-  assert.ok(plain.includes("luisriverag"));
-  assert.ok(!plain.includes("Taladro"));
+  const text = await sheetText(await generateLabelSheetPdf(entry));
 
-  const named = await sheetText(await generateLabelSheetPdf(entry, { showNames: true }));
-  assert.ok(named.includes("Taladro"));
+  assert.equal(text.trim(), "luisriverag");
 });

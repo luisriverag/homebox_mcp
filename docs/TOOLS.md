@@ -204,8 +204,7 @@ The layout reproduces the original ReportLab label script: A4, 5 columns of
 (30 labels per page), a 30.5 mm QR code (error correction M, 2-module quiet
 zone) linking to the entity's page via `HOMEBOX_WEB_URL`, and under it the
 original 🛠️ image and `LABEL_BRANDING_TEXT` (default `luisriverag`) in 8 pt
-Helvetica. `showNames` adds each name before the branding; `brandingText`
-overrides it per call. A single item or location sheet is named after it
+Helvetica. Item names are never printed, as on the original labels. A single item or location sheet is named after it
 (e.g. `Taladro-Bosch-18V-qr.pdf`), otherwise `qr-sheet.pdf`.
 
 It is the tool for any QR request, including one item ("send me the QR of
