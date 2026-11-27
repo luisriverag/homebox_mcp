@@ -117,3 +117,31 @@ test("generateLabelSheetPdf fits 30 labels per A4 page in the original 5 x 6 gri
   assert.equal((await PDFDocument.load(await generateLabelSheetPdf(entries(30)))).getPageCount(), 1);
   assert.equal((await PDFDocument.load(await generateLabelSheetPdf(entries(31)))).getPageCount(), 2);
 });
+
+/** Every text string drawn on a generated sheet, decoded from its content streams. */
+async function sheetText(bytes: Uint8Array): Promise<string> {
+  const { inflateSync } = await import("node:zlib");
+  const raw = Buffer.from(bytes).toString("latin1");
+  let text = "";
+  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let body: string;
+    try {
+      body = inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
+    } catch {
+      body = match[1];
+    }
+    for (const hex of body.matchAll(/<([0-9A-Fa-f]+)> Tj/g)) text += Buffer.from(hex[1], "hex").toString("latin1") + "\n";
+  }
+  return text;
+}
+
+test("generateLabelSheetPdf prints only the branding by default, never the item name", async () => {
+  const entry = [{ url: "https://example.com/item/1", caption: "Taladro Bosch 18V", kind: "item" as const }];
+
+  const plain = await sheetText(await generateLabelSheetPdf(entry));
+  assert.ok(plain.includes("luisriverag"));
+  assert.ok(!plain.includes("Taladro"));
+
+  const named = await sheetText(await generateLabelSheetPdf(entry, { showNames: true }));
+  assert.ok(named.includes("Taladro"));
+});
