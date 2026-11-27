@@ -2,7 +2,8 @@
 
 Thank you for improving homebox-mcp. This guide describes the repository's
 current conventions and the checks expected for a change. For future work that
-has not yet been scheduled, see [`docs/IDEAS.md`](docs/IDEAS.md).
+is scheduled, see [`docs/ROADMAP.md`](docs/ROADMAP.md); for ideas that are not
+scheduled yet, see [`docs/IDEAS.md`](docs/IDEAS.md).
 
 ## Development setup
 
@@ -48,7 +49,8 @@ developing unless the change specifically requires writes.
 | `src/tools/index.ts` | Combines every resource module's tools into `allTools` and applies `READONLY` filtering. |
 | `src/tools/*.ts` | MCP tool definitions grouped by Homebox resource area. |
 | `docs/TOOLS.md` | Operator-facing index of registered tools and access levels. |
-| `docs/IDEAS.md` | Non-binding roadmap and design questions. |
+| `docs/ROADMAP.md` | Scheduled work, in priority order. |
+| `docs/IDEAS.md` | Unscheduled ideas and design questions. |
 | `docs/ARCHITECTURE.md` | Runtime components, request lifecycles, and trust boundaries. |
 
 Generated JavaScript is written to `dist/` and is intentionally ignored. Do
@@ -144,7 +146,8 @@ Documentation should describe current behavior separately from proposals:
 - Put installation, operation, configuration, and troubleshooting in
   `README.md`.
 - Put the complete tool index in `docs/TOOLS.md`.
-- Put unimplemented proposals and open design questions in `docs/IDEAS.md`.
+- Put scheduled work in `docs/ROADMAP.md`, and unscheduled proposals and open
+  design questions in `docs/IDEAS.md`. Delete roadmap items once they ship.
 - Put runtime design and cross-component behavior in `docs/ARCHITECTURE.md`.
 - Put contribution mechanics and code conventions in this file.
 

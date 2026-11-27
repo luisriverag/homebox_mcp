@@ -403,9 +403,9 @@ following:
 
 ## Potential improvements
 
-See [`docs/IDEAS.md`](docs/IDEAS.md) for a prioritized list of possible testing,
-operability, security, packaging, and tool-UX improvements. The document is a
-roadmap, not a commitment that every idea will be implemented.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for scheduled work in priority order,
+and [`docs/IDEAS.md`](docs/IDEAS.md) for unscheduled operability, security,
+packaging, and tool-UX ideas.
 
 ### A note on Homebox API versions
 

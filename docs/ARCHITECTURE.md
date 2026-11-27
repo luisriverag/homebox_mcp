@@ -4,8 +4,9 @@ homebox-mcp is a stateless adapter between an MCP client and one configured
 Homebox account. It translates MCP tool calls into Homebox REST API requests;
 it does not store inventory, user sessions, or client conversation history.
 
-This document describes the current implementation. Potential future changes
-belong in [`IDEAS.md`](IDEAS.md), and individual tool names are indexed in
+This document describes the current implementation. Scheduled changes are in
+[`ROADMAP.md`](ROADMAP.md), unscheduled ones in [`IDEAS.md`](IDEAS.md), and
+individual tool names are indexed in
 [`TOOLS.md`](TOOLS.md).
 
 ## Component overview
