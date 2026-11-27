@@ -76,3 +76,66 @@ test("labels_generate_qr_sheet names a single-item PDF after the item", async ()
     homebox.get = original;
   }
 });
+
+test("labels_generate_qr_sheet labels location contents and tagged items, once each", async () => {
+  const original = homebox.get.bind(homebox);
+  const calls: Array<{ path: string; query?: any }> = [];
+  homebox.get = (async (path: string, query?: any) => {
+    calls.push({ path, query });
+    if (path === "/v1/entities/garage") return { id: "garage", name: "Garage", entityType: { isLocation: true } };
+    if (path === "/v1/tags") return [{ id: "tag-tools", name: "Tools" }];
+    if (path === "/v1/entities" && query?.parentIds) {
+      if (query.parentIds.includes("garage") && query.page === 1) {
+        return { items: [
+          { id: "drill", name: "Drill", entityType: { isLocation: false } },
+          { id: "shelf", name: "Shelf", entityType: { isLocation: true } },
+        ] };
+      }
+      if (query.parentIds.includes("shelf") && query.page === 1) {
+        return { items: [{ id: "saw", name: "Saw", entityType: { isLocation: false } }] };
+      }
+      return { items: [] };
+    }
+    if (path === "/v1/entities" && query?.tags) {
+      assert.deepEqual(query.tags, ["tag-tools"]);
+      return { items: [
+        { id: "drill", name: "Drill", entityType: { isLocation: false } },
+        { id: "hammer", name: "Hammer", entityType: { isLocation: false } },
+        { id: "toolbox-loc", name: "Toolbox", entityType: { isLocation: true } },
+      ] };
+    }
+    throw new Error(`Unexpected GET ${path}`);
+  }) as typeof homebox.get;
+
+  try {
+    const content = (await tool("labels_generate_qr_sheet").handler({
+      itemsInLocationIds: ["garage"],
+      tagNames: ["tools", "nonexistent"],
+    })) as any;
+    // drill + saw (nested shelf) from the garage; hammer from the tag; drill not repeated;
+    // locations themselves (shelf, toolbox) are not labelled.
+    assert.equal(content.value.labelCount, 3);
+    assert.deepEqual(content.value.itemsFromLocations, { garage: 2 });
+    assert.deepEqual(content.value.itemsFromTags, { "tag-tools": 2 });
+    assert.deepEqual(content.value.unknownTagNames, ["nonexistent"]);
+    assert.equal(calls.filter((call) => call.path === "/v1/tags").length, 1);
+  } finally {
+    homebox.get = original;
+  }
+});
+
+test("labels_generate_qr_sheet explains an empty selection", async () => {
+  const original = homebox.get.bind(homebox);
+  homebox.get = (async (path: string) => {
+    if (path === "/v1/tags") return [];
+    throw new Error(`Unexpected GET ${path}`);
+  }) as typeof homebox.get;
+  try {
+    await assert.rejects(
+      () => tool("labels_generate_qr_sheet").handler({ tagNames: ["nope"] }),
+      /Nothing to label \(unknown tags: nope; the given locations\/tags contain no items\)/,
+    );
+  } finally {
+    homebox.get = original;
+  }
+});

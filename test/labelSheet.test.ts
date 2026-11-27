@@ -110,3 +110,10 @@ test("labelSheetFilename names single item/location sheets after their caption",
     "qr-sheet.pdf",
   );
 });
+
+test("generateLabelSheetPdf fits 30 labels per A4 page in the original 5 x 6 grid", async () => {
+  const entries = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ url: `https://example.com/item/${i}`, caption: `Item ${i}`, kind: "item" as const }));
+  assert.equal((await PDFDocument.load(await generateLabelSheetPdf(entries(30)))).getPageCount(), 1);
+  assert.equal((await PDFDocument.load(await generateLabelSheetPdf(entries(31)))).getPageCount(), 2);
+});

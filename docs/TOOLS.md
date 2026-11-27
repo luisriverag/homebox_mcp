@@ -184,23 +184,36 @@ canvas dependency.
 
 | Access | Tool | Purpose |
 |---|---|---|
-| Read | `labels_generate_qr_sheet` | Generate a printable A4 PDF of QR-code labels for items/locations/URLs. |
+| Read | `labels_generate_qr_sheet` | Generate a printable A4 PDF of QR-code labels for items, locations, a location's contents, tagged items, or URLs. |
 
-`labels_generate_qr_sheet` resolves `itemIds`/`locationIds` to their Homebox
-web-UI URLs (via `HOMEBOX_WEB_URL`) and/or accepts raw `urls` directly (e.g.
-from a prior search), then lays them out as a grid of QR codes on A4 pages
-(default 5 per row, as many rows as fit), each with a small glyph
-(circle=item, square=location) and the entity's name as a caption. Returned
-as native MCP document content (a PDF), the same path
+`labels_generate_qr_sheet` collects labels from any combination of:
+
+- `itemIds` / `locationIds` — those items or locations themselves;
+- `itemsInLocationIds` — every item inside those locations, including items
+  inside nested containers (the walk `actions_tag_subtree` uses);
+- `tagIds` / `tagNames` — every item carrying those tags (names match
+  case-insensitively and are never created; unknown ones are reported);
+- `urls` — raw Homebox web-UI URLs.
+
+Duplicates are printed once, up to `MAX_BULK_ACTION_ITEMS` labels; the JSON
+summary reports how many came from each location and tag, ids not found,
+unknown tag names and any truncation.
+
+The layout reproduces the original ReportLab label script: A4, 5 columns of
+40 mm cells from a 5 mm margin, rows 40 mm apart starting 15 mm from the top
+(30 labels per page), a 30.5 mm QR code (error correction M, 2-module quiet
+zone) linking to the entity's page via `HOMEBOX_WEB_URL`, and under it the
+original 🛠️ image and `LABEL_BRANDING_TEXT` (default `luisriverag`) in 8 pt
+Helvetica. `showNames` adds each name before the branding; `brandingText`
+overrides it per call. A single item or location sheet is named after it
+(e.g. `Taladro-Bosch-18V-qr.pdf`), otherwise `qr-sheet.pdf`.
+
+It is the tool for any QR request, including one item ("send me the QR of
+the drill"): that label prints at the first position, onto the same label
+stock. Returned as native MCP document content (a PDF), the same path
 `items_attachment_get`'s documents use -- a chat bridge like ocabra_telegram
 delivers it as a real file the user can print. It does not modify Homebox
 data, so it stays available under `READONLY=Y`.
-
-It is also the tool for a single item's QR ("send me the QR of the drill"):
-pass one id in `itemIds` and the PDF holds that one label in the same sheet
-layout, at the first label position, so it prints onto the same label stock.
-A single item or location sheet is named after it (e.g.
-`Taladro-Bosch-18V-qr.pdf`); multi-label sheets stay `qr-sheet.pdf`.
 
 ## Typical lookup flow
 

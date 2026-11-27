@@ -1,25 +1,39 @@
 import QRCode from "qrcode";
-import { PDFDocument, PDFFont, PDFPage, PageSizes, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFFont, PageSizes, StandardFonts, rgb } from "pdf-lib";
 import { config } from "../config.js";
 import { HomeboxApiError, homebox } from "./client.js";
 import type { EntityOut } from "./entityMerge.js";
+import { LABEL_EMOJI_PNG_BASE64 } from "./labelEmoji.js";
 
 /** PDF points per millimeter (PDF space is 72 points per inch). */
 const MM = 72 / 25.4;
 
-const MARGIN_LEFT_MM = 6;
-const MARGIN_RIGHT_MM = 6;
-const MARGIN_TOP_MM = 12;
-const MARGIN_BOTTOM_MM = 12;
-const GAP_MM = 2;
-const LABEL_HEIGHT_MM = 42;
+// Geometry measured from the original ReportLab label script's output, so
+// sheets print onto the same label stock: A4, 5 columns of 40 mm cells from
+// a 5 mm left margin, the first QR's top 15 mm below the page top, rows 40 mm
+// apart, a 30.5 mm QR centered in its cell, and under it a 3.8 mm 🛠️ image,
+// a 1 mm gap and 8 pt Helvetica text, centered as one group.
+const MARGIN_LEFT_MM = 5;
+const MARGIN_RIGHT_MM = 5;
+const FIRST_QR_TOP_MM = 15;
+const MARGIN_BOTTOM_MM = 10;
+const ROW_PITCH_MM = 40;
+const QR_SIDE_MM = 30.5;
+const EMOJI_SIDE_MM = 3.8;
+const EMOJI_GAP_MM = 1;
+const FOOTER_FONT_SIZE = 8;
+/** Text baseline and emoji bottom, measured down from the QR's bottom edge. */
+const TEXT_BASELINE_BELOW_QR_PT = 9.921;
+const EMOJI_BOTTOM_BELOW_QR_PT = 12.291;
+/** How far the footer reaches below the QR, for fitting rows on a page. */
+const FOOTER_DEPTH_MM = EMOJI_BOTTOM_BELOW_QR_PT / MM;
 
 export interface LabelEntry {
   /** The URL the QR code encodes -- normally a Homebox item/location page. */
   url: string;
   /** Text printed under the QR code. */
   caption: string;
-  /** Which small glyph (if any) is drawn next to the caption. */
+  /** Whether the QR points at an item, a location, or a caller-supplied URL. */
   kind: "item" | "location" | "url";
 }
 
@@ -55,14 +69,46 @@ export async function resolveEntityLabelEntries(ids: string[]): Promise<Resolved
       }
       throw err;
     }
-    const isLocation = Boolean(entity.entityType?.isLocation);
-    entries.push({
-      url: `${config.homebox.webUrl}/${isLocation ? "location" : "item"}/${id}`,
-      caption: entity.name?.trim() || id,
-      kind: isLocation ? "location" : "item",
-    });
+    entries.push(entityLabelEntry({ ...entity, id: entity.id ?? id }));
   }
   return { entries, notFound };
+}
+
+/** A label for an entity already fetched (e.g. from a location walk or a tag search). */
+export function entityLabelEntry(entity: EntityOut): LabelEntry {
+  const id = String(entity.id);
+  const isLocation = Boolean(entity.entityType?.isLocation);
+  return {
+    url: `${config.homebox.webUrl}/${isLocation ? "location" : "item"}/${id}`,
+    caption: entity.name?.trim() || id,
+    kind: isLocation ? "location" : "item",
+  };
+}
+
+/**
+ * Every item carrying a tag (not locations, which can be tagged too), paging
+ * through /v1/entities with the same tags filter items_list uses. Stops after
+ * maxItems and reports truncation.
+ */
+export async function itemsWithTag(
+  tagId: string,
+  maxItems: number = config.maxBulkActionItems,
+): Promise<{ items: EntityOut[]; truncated: boolean }> {
+  const items: EntityOut[] = [];
+  for (let page = 1; ; page++) {
+    const response = await homebox.get<{ items?: EntityOut[] } | EntityOut[]>("/v1/entities", {
+      tags: [tagId],
+      page,
+      pageSize: 200,
+    });
+    const batch = Array.isArray(response) ? response : (response.items ?? []);
+    for (const entity of batch) {
+      if (entity.entityType?.isLocation || !entity.id) continue;
+      if (items.length >= maxItems) return { items, truncated: true };
+      items.push(entity);
+    }
+    if (batch.length < 200) return { items, truncated: false };
+  }
 }
 
 /** Build label entries directly from caller-supplied URLs (e.g. a hand-picked list), inferring kind from the path. */
@@ -106,41 +152,23 @@ function truncateToWidth(text: string, font: PDFFont, size: number, maxWidth: nu
   return `${truncated}…`;
 }
 
-/** A small shape distinguishing an item label from a location label at a glance -- no icon image assets required. */
-function drawKindGlyph(page: PDFPage, kind: LabelEntry["kind"], centerX: number, centerY: number, size: number): void {
-  if (kind === "location") {
-    page.drawRectangle({
-      x: centerX - size / 2,
-      y: centerY - size / 2,
-      width: size,
-      height: size,
-      borderWidth: 1,
-      borderColor: rgb(0, 0, 0),
-      color: rgb(1, 1, 1),
-    });
-  } else if (kind === "item") {
-    page.drawCircle({
-      x: centerX,
-      y: centerY,
-      size: size / 2,
-      borderWidth: 1,
-      borderColor: rgb(0, 0, 0),
-      color: rgb(1, 1, 1),
-    });
-  }
-}
-
 export interface GenerateLabelSheetOptions {
-  /** Labels per row on the A4 page. Default 5. */
+  /** Labels per row on the A4 page. Default 5, the original 40 mm cells. */
   cols?: number;
-  /** Extra text appended to every caption (e.g. a household/account name). */
+  /** Also print each entry's name before the branding text. Off by default, as in the original. */
+  showNames?: boolean;
+  /**
+   * Text appended to every caption after " · " (e.g. "luisriverag"). Defaults
+   * to LABEL_BRANDING_TEXT; pass "" for names only.
+   */
   brandingText?: string;
 }
 
 /**
  * Render a printable A4 sheet of QR-code labels, one per entry, in a grid
- * with as many rows as fit the page. Each label shows the QR code, a small
- * glyph identifying an item vs. a location, and a caption.
+ * with as many rows as fit the page, in the original label script's layout:
+ * the QR code and under it "🛠️ <branding>" ("🛠️ <name> · <branding>" with
+ * showNames).
  */
 export async function generateLabelSheetPdf(
   entries: LabelEntry[],
@@ -153,17 +181,21 @@ export async function generateLabelSheetPdf(
   const cols = Math.max(1, Math.min(10, Math.trunc(options.cols ?? 5)));
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const emoji = await pdfDoc.embedPng(Buffer.from(LABEL_EMOJI_PNG_BASE64, "base64"));
+  const branding = (options.brandingText ?? config.labelBrandingText).trim();
 
   const [pageWidth, pageHeight] = PageSizes.A4;
   const marginLeft = MARGIN_LEFT_MM * MM;
-  const marginRight = MARGIN_RIGHT_MM * MM;
-  const marginTop = MARGIN_TOP_MM * MM;
-  const marginBottom = MARGIN_BOTTOM_MM * MM;
-  const gap = GAP_MM * MM;
-  const labelHeight = LABEL_HEIGHT_MM * MM;
-  const labelWidth = (pageWidth - marginLeft - marginRight - (cols - 1) * gap) / cols;
-  const rows = Math.max(1, Math.floor((pageHeight - marginTop - marginBottom + gap) / (labelHeight + gap)));
+  const cellWidth = (pageWidth - marginLeft - MARGIN_RIGHT_MM * MM) / cols;
+  const rowPitch = ROW_PITCH_MM * MM;
+  const qrSide = Math.min(QR_SIDE_MM * MM, cellWidth - 2 * MM);
+  const firstQrTop = pageHeight - FIRST_QR_TOP_MM * MM;
+  const usableHeight = (297 - FIRST_QR_TOP_MM - MARGIN_BOTTOM_MM - QR_SIDE_MM - FOOTER_DEPTH_MM) * MM;
+  const rows = Math.max(1, Math.floor(usableHeight / rowPitch) + 1);
   const perPage = cols * rows;
+  const emojiSide = EMOJI_SIDE_MM * MM;
+  const emojiGap = EMOJI_GAP_MM * MM;
+  const maxTextWidth = cellWidth - emojiSide - emojiGap - 2 * MM;
 
   let page = pdfDoc.addPage(PageSizes.A4);
   const qrImageCache = new Map<string, Awaited<ReturnType<typeof pdfDoc.embedPng>>>();
@@ -176,59 +208,49 @@ export async function generateLabelSheetPdf(
     }
     const row = Math.floor(indexOnPage / cols);
     const col = indexOnPage % cols;
-    const x = marginLeft + col * (labelWidth + gap);
-    const y = pageHeight - marginTop - (row + 1) * labelHeight - row * gap;
+    const centerX = marginLeft + col * cellWidth + cellWidth / 2;
+    const qrBottom = firstQrTop - row * rowPitch - qrSide;
 
     let qrImage = qrImageCache.get(entry.url);
     if (!qrImage) {
       const qrPngBytes = await QRCode.toBuffer(entry.url, {
         type: "png",
+        // Same as the original labels: error correction M, 2-module quiet zone.
         errorCorrectionLevel: "M",
-        margin: 1,
+        margin: 2,
         width: 400,
       });
       qrImage = await pdfDoc.embedPng(qrPngBytes);
       qrImageCache.set(entry.url, qrImage);
     }
+    page.drawImage(qrImage, { x: centerX - qrSide / 2, y: qrBottom, width: qrSide, height: qrSide });
 
-    const padding = 3 * MM;
-    const glyphSize = 3.4 * MM;
-    const textHeight = 4 * MM;
-    const gapBelowQr = 1.5 * MM;
-    const qrSide = Math.min(labelHeight - 2 * padding - textHeight - gapBelowQr, labelWidth - 2 * padding);
-    const layoutHeight = qrSide + gapBelowQr + textHeight;
-    const baseY = y + (labelHeight - layoutHeight) / 2;
+    // "🛠️ luisriverag" (or "🛠️ <name> · luisriverag" with showNames). A long
+    // name is shortened before the branding so the branding stays visible.
+    const name = options.showNames ? entry.caption.trim() : "";
+    const suffix = name && branding ? ` · ${branding}` : branding;
+    const footer = name
+      ? truncateToWidth(name, font, FOOTER_FONT_SIZE, Math.max(0, maxTextWidth - font.widthOfTextAtSize(suffix, FOOTER_FONT_SIZE))) + suffix
+      : truncateToWidth(suffix, font, FOOTER_FONT_SIZE, maxTextWidth);
+    const textWidth = footer ? font.widthOfTextAtSize(footer, FOOTER_FONT_SIZE) : 0;
+    const groupWidth = emojiSide + (footer ? emojiGap + textWidth : 0);
+    const startX = centerX - groupWidth / 2;
 
-    page.drawImage(qrImage, {
-      x: x + (labelWidth - qrSide) / 2,
-      y: baseY + textHeight + gapBelowQr,
-      width: qrSide,
-      height: qrSide,
+    page.drawImage(emoji, {
+      x: startX,
+      y: qrBottom - EMOJI_BOTTOM_BELOW_QR_PT,
+      width: emojiSide,
+      height: emojiSide,
     });
-
-    const captionText = [entry.caption, options.brandingText]
-      .filter((value): value is string => Boolean(value && value.trim()))
-      .join(" · ");
-    const fontSize = 7;
-    const hasGlyph = entry.kind !== "url";
-    const glyphAllowance = hasGlyph ? glyphSize + 2 : 0;
-    const maxTextWidth = labelWidth - 2 * padding - glyphAllowance;
-    const truncated = truncateToWidth(captionText, font, fontSize, maxTextWidth);
-    const textWidth = font.widthOfTextAtSize(truncated, fontSize);
-    const totalWidth = glyphAllowance + textWidth;
-    const startX = x + (labelWidth - totalWidth) / 2;
-    const baselineY = baseY + 1.6 * MM;
-
-    if (hasGlyph) {
-      drawKindGlyph(page, entry.kind, startX + glyphSize / 2, baselineY + glyphSize * 0.15, glyphSize);
+    if (footer) {
+      page.drawText(footer, {
+        x: startX + emojiSide + emojiGap,
+        y: qrBottom - TEXT_BASELINE_BELOW_QR_PT,
+        size: FOOTER_FONT_SIZE,
+        font,
+        color: rgb(0, 0, 0),
+      });
     }
-    page.drawText(truncated, {
-      x: startX + glyphAllowance,
-      y: baselineY,
-      size: fontSize,
-      font,
-      color: rgb(0, 0, 0),
-    });
   }
 
   return pdfDoc.save();

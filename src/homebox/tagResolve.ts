@@ -18,6 +18,23 @@ function normalizeTagsResponse(response: unknown): TagRecord[] {
 }
 
 /**
+ * Look up existing tags by case-insensitive name without creating anything,
+ * for read-only callers. Returns the ids found and the names that matched no tag.
+ */
+export async function findTagIdsByName(names: string[]): Promise<{ ids: string[]; unknown: string[] }> {
+  const tags = normalizeTagsResponse(await homebox.get("/v1/tags"));
+  const ids: string[] = [];
+  const unknown: string[] = [];
+  for (const name of names) {
+    const wanted = name.trim().toLowerCase();
+    const match = tags.find((tag) => tag.name.trim().toLowerCase() === wanted);
+    if (match) ids.push(match.id);
+    else unknown.push(name);
+  }
+  return { ids, unknown };
+}
+
+/**
  * Find an existing tag by case-insensitive name, or create one if none
  * matches. Shared by bulk actions that accept a tag by name for convenience;
  * tagId (from tags_list) is still preferred when the caller already has it,

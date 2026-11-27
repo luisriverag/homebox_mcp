@@ -307,7 +307,7 @@ browser.
   a tag
 - **Reporting** — bill-of-materials CSV, purchase-spend analysis by vendor/
   location/tag/time with optional chart images
-- **Labels** — printable A4 sheet of QR-code labels for items/locations/URLs
+- **Labels** — printable A4 sheet of QR-code labels (original 🛠️ luisriverag layout) for items, locations, everything in a location, tagged items, or URLs
 - **Misc** — server status, currency list, asset-ID lookup, QR code
   generation
 

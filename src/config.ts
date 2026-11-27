@@ -49,6 +49,10 @@ export const config = {
       "",
     ),
   },
+  // Text printed under every QR label after the 🛠️ ("🛠️ luisriverag"), as the
+  // original label script did. Unset keeps that default; set it to an empty
+  // value to print only the emoji. A tool call's brandingText overrides it.
+  labelBrandingText: (process.env.LABEL_BRANDING_TEXT ?? "luisriverag").trim(),
   // Ceiling for tools that discover and then modify/upload to an a-priori
   // unknown number of items (actions_tag_subtree, actions_attach_photo_by_tag).
   // Without one, a single call against a large inventory (or an accidentally

@@ -246,7 +246,8 @@ transformations include:
   MCP resource, a PNG becomes native image content.
   `labels_generate_qr_sheet`'s text uses `pdf-lib`'s built-in Helvetica (one
   of the PDF spec's 14 standard fonts every viewer supplies itself), so it
-  needs no system font. `reporting_spend_summary`'s chart text is different:
+  needs no system font; its 🛠️ is an embedded PNG (`src/homebox/labelEmoji.ts`)
+  because no standard font has emoji glyphs. `reporting_spend_summary`'s chart text is different:
   `sharp` rasterizes SVG via fontconfig/pango, so it needs an actual font
   installed in the *runtime* environment -- without one, titles/axis
   labels/captions render as unreadable placeholder glyphs while the
