@@ -1,12 +1,18 @@
 import { z } from "zod";
-import { generateLabelSheetPdf, resolveEntityLabelEntries, urlLabelEntries, type LabelEntry } from "../homebox/labelSheet.js";
+import {
+  generateLabelSheetPdf,
+  labelSheetFilename,
+  resolveEntityLabelEntries,
+  urlLabelEntries,
+  type LabelEntry,
+} from "../homebox/labelSheet.js";
 import { defineTool, safeId, type ToolContentResult, type ToolDef } from "./types.js";
 
 export const labelTools: ToolDef<any>[] = [
   defineTool({
     name: "labels_generate_qr_sheet",
     description:
-      "Generate a printable A4 PDF of QR-code labels, one per item/location/URL, laid out in a grid (default 5 per row, as many rows as fit the page). Each label shows a QR code linking to the entity's Homebox web page, a small glyph (circle=item, square=location), and its name as a caption. Supply itemIds and/or locationIds to resolve names automatically, or raw urls for a hand-picked list (e.g. from a prior search). Returns the PDF as native MCP document content alongside a JSON summary.",
+      "Generate a printable A4 PDF of QR-code labels, one per item/location/URL, laid out in a grid (default 5 per row, as many rows as fit the page). Use this whenever the user asks for the QR code or QR label of an item or location -- including just one (pass a single id in itemIds) -- rather than qrcode_generate, which only returns a bare image. Each label shows a QR code linking to the entity's Homebox web page, a small glyph (circle=item, square=location), and its name as a caption. Supply itemIds and/or locationIds (look ids up by name first, e.g. with items_list) to resolve names automatically, or raw urls for a hand-picked list. Returns the PDF as native MCP document content (named after the item for a single label) alongside a JSON summary.",
     write: false,
     shape: {
       itemIds: z.array(safeId).max(500).optional().describe("Item UUIDs to include"),
@@ -47,7 +53,7 @@ export const labelTools: ToolDef<any>[] = [
             kind: "binary",
             data: base64,
             mimeType: "application/pdf",
-            uri: "homebox-mcp://labels/qr-sheet.pdf",
+            uri: `homebox-mcp://labels/${labelSheetFilename(entries)}`,
           },
         ],
       };

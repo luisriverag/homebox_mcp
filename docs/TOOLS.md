@@ -165,7 +165,7 @@ rather than silently continuing past it; `actions_tag_subtree` also supports
 | Read | `status_get` | Get Homebox status, health, and version data. |
 | Read | `currency_list` | List supported currencies. |
 | Read | `assets_get_by_id` | Find an item by its numeric asset ID. |
-| Read | `qrcode_generate` | Return a QR code as base64-encoded JPEG data. |
+| Read | `qrcode_generate` | Return a bare QR code image for arbitrary data. For an item's or location's QR, use `labels_generate_qr_sheet`. |
 | Read | `reporting_bill_of_materials` | Export a bill-of-materials report as CSV. |
 | Read | `reporting_spend_summary` | Analyze purchase spending by vendor, location, tag, and time, with optional chart images. |
 
@@ -195,6 +195,12 @@ as native MCP document content (a PDF), the same path
 `items_attachment_get`'s documents use -- a chat bridge like ocabra_telegram
 delivers it as a real file the user can print. It does not modify Homebox
 data, so it stays available under `READONLY=Y`.
+
+It is also the tool for a single item's QR ("send me the QR of the drill"):
+pass one id in `itemIds` and the PDF holds that one label in the same sheet
+layout, at the first label position, so it prints onto the same label stock.
+A single item or location sheet is named after it (e.g.
+`Taladro-Bosch-18V-qr.pdf`); multi-label sheets stay `qr-sheet.pdf`.
 
 ## Typical lookup flow
 

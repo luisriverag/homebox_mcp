@@ -61,3 +61,18 @@ test("labels_generate_qr_sheet skips a deleted id and still renders the rest", a
     homebox.get = original;
   }
 });
+
+test("labels_generate_qr_sheet names a single-item PDF after the item", async () => {
+  const original = homebox.get.bind(homebox);
+  homebox.get = (async (path: string) => {
+    if (path === "/v1/entities/item-1") return { id: "item-1", name: "Taladro Bosch / 18V", entityType: { isLocation: false } };
+    throw new Error(`Unexpected GET ${path}`);
+  }) as typeof homebox.get;
+
+  try {
+    const result = (await tool("labels_generate_qr_sheet").handler({ itemIds: ["item-1"] })) as any;
+    assert.equal(result.binaries[0].uri, "homebox-mcp://labels/Taladro-Bosch-18V-qr.pdf");
+  } finally {
+    homebox.get = original;
+  }
+});

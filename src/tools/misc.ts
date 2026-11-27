@@ -29,7 +29,8 @@ export const miscTools: ToolDef<any>[] = [
 
   defineTool({
     name: "qrcode_generate",
-    description: "Generate a QR code image encoding the given data. Returns native MCP image content.",
+    description:
+      "Generate a bare QR code image encoding arbitrary data. Returns native MCP image content. For an item's or location's QR code or printable label, use labels_generate_qr_sheet instead: it returns the labelled PDF.",
     write: false,
     shape: { data: z.string().describe("Data to encode, e.g. a Homebox item URL") },
     handler: ({ data }) => homebox.request("GET", "/v1/qrcode", { query: { data }, binary: true }),

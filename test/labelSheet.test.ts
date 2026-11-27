@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { PDFDocument } from "pdf-lib";
 import { config } from "../src/config.js";
 import { HomeboxApiError, homebox } from "../src/homebox/client.js";
-import { generateLabelSheetPdf, resolveEntityLabelEntries, urlLabelEntries } from "../src/homebox/labelSheet.js";
+import { generateLabelSheetPdf, resolveEntityLabelEntries, urlLabelEntries, labelSheetFilename } from "../src/homebox/labelSheet.js";
 
 test("urlLabelEntries infers kind from the URL path and ignores blank lines", () => {
   const entries = urlLabelEntries([
@@ -95,4 +95,18 @@ test("generateLabelSheetPdf spans multiple pages once entries exceed one page's 
   const bytes = await generateLabelSheetPdf(manyEntries, { cols: 5 });
   const doc = await PDFDocument.load(bytes);
   assert.ok(doc.getPageCount() >= 2);
+});
+
+test("labelSheetFilename names single item/location sheets after their caption", () => {
+  assert.equal(labelSheetFilename([{ url: "u", caption: "Caja de herramientas (garaje)", kind: "item" }]), "Caja-de-herramientas-garaje-qr.pdf");
+  assert.equal(labelSheetFilename([{ url: "u", caption: "Estantería Ñ", kind: "location" }]), "Estanteria-N-qr.pdf");
+  assert.equal(labelSheetFilename([{ url: "u", caption: "???", kind: "item" }]), "qr-sheet.pdf");
+  assert.equal(labelSheetFilename([{ url: "https://x/item/1", caption: "https://x/item/1", kind: "url" }]), "qr-sheet.pdf");
+  assert.equal(
+    labelSheetFilename([
+      { url: "a", caption: "A", kind: "item" },
+      { url: "b", caption: "B", kind: "item" },
+    ]),
+    "qr-sheet.pdf",
+  );
 });

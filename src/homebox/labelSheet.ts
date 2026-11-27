@@ -77,6 +77,26 @@ export function urlLabelEntries(urls: string[]): LabelEntry[] {
     }));
 }
 
+/**
+ * File name for a generated sheet: "<caption>-qr.pdf" for a single item or
+ * location (so "send me the drill's QR" arrives as drill-qr.pdf), otherwise
+ * "qr-sheet.pdf". Only ASCII letters, digits, '-' and '_' survive, so the
+ * name is safe in a URI path and as a chat attachment name.
+ */
+export function labelSheetFilename(entries: LabelEntry[]): string {
+  if (entries.length === 1 && entries[0].kind !== "url") {
+    const slug = entries[0].caption
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60)
+      .replace(/-+$/g, "");
+    if (slug) return `${slug}-qr.pdf`;
+  }
+  return "qr-sheet.pdf";
+}
+
 function truncateToWidth(text: string, font: PDFFont, size: number, maxWidth: number): string {
   if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
   let truncated = text;
