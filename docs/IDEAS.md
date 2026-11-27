@@ -9,6 +9,76 @@ Before implementing an idea, open an issue or proposal that describes the user
 problem, expected behavior, compatibility impact, and validation plan. Prefer
 small changes that preserve the existing tool names and default-safe behavior.
 
+## Feature brainstorm
+
+New capabilities, mostly aimed at using the inventory through a chat client
+(e.g. ocabra_telegram), where photos, voice and short questions are the
+normal input. Each needs a design pass before it moves to the roadmap.
+
+### Capture and lookup
+
+- **Scan a label to open an item.** A photo of a printed QR label (or its
+  asset ID) resolves to the item: decode the URL/asset ID, then `items_get`
+  plus `items_path`. Open question: decode in the chat client or add a
+  server tool that accepts an image.
+- **Add an item from a photo.** One composite tool creates the item, attaches
+  the photo as primary, and sets location and tags, so "this goes in garage
+  shelf 3" is one call instead of four. The client supplies name/description
+  from its own vision model; the server stays model-free.
+- **Attach a receipt and fill purchase fields.** Store a receipt PDF/photo as
+  an attachment and set purchase price, date and vendor in the same call,
+  with the extracted values passed in by the client.
+- **"Where is X?" in one answer.** A lookup tool that returns the best match's
+  full location path, photo and container contents, instead of chaining
+  `items_list`, `items_path` and `locations_get`.
+
+### Organizing
+
+- **Bulk move.** Move every item from one location (or with a tag) to
+  another, with a dry run, reusing the subtree walk and the
+  `MAX_BULK_ACTION_ITEMS` cap.
+- **Duplicate finder.** List likely duplicate items by name similarity
+  (`src/homebox/similarity.ts` already scores names), same location or same
+  purchase, for merging by hand.
+- **Inventory health report.** Items with no location, photo, tags, purchase
+  price or asset ID, and locations with no items; one list to clean up.
+- **Undo last change.** Keep a before-image of each entity this server writes
+  (bounded, in memory or a local file) and offer `undo_last_write`, since
+  Homebox itself has no edit history.
+
+### Printing
+
+- **More label formats.** Single labels for roll label printers (Brother QL,
+  Dymo; e.g. 62 mm continuous), asset ID printed under the QR, and larger
+  location labels.
+- **Box contents sheet.** A printable list of a container's contents with its
+  QR on top, to tape inside a box lid.
+- **Insurance or moving inventory.** A PDF of items above a value threshold
+  (photo, purchase price and date, serial number) per location, for claims or
+  a move.
+
+### Reminders and lifecycle
+
+- **Warranty and maintenance digest.** Warranties expiring in the next N days
+  (`warrantyExpires`) and maintenance entries due or overdue
+  (`maintenance_list_all`), as one summary a client can send on a schedule.
+- **Lending tracker.** Record who borrowed an item and when it is due
+  (a tag plus custom fields, or maintenance-style entries), and list
+  overdue loans.
+- **Consumables and shopping list.** A minimum quantity per item (custom
+  field) and a report of items at or below it.
+- **Selling and disposal.** Mark an item sold or discarded with price and
+  date in one call, and report what was sold, for how much, against its
+  purchase price.
+
+### Reports
+
+- **Value over time and by location.** Current value with simple depreciation
+  rules, and total value per location or room, building on
+  `reporting_spend_summary`.
+- **Location map image.** Render `locations_tree` with item counts as a PNG
+  (the chart pipeline already rasterizes SVG with `sharp`).
+
 ## Reliability and operability
 
 ### Bounded responses
