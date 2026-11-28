@@ -2,7 +2,7 @@
 
 - [ ] Add a linter (`eslint` with `typescript-eslint`, or `biome`) as `npm run lint`, run it in CI, and fix what it reports. Nothing checks for unused code or imports today beyond `tsc`.
 
-- [ ] Check `docs/TOOLS.md` against the tool registry in a test: every `allTools` name appears in the table exactly once with the right Read/Write access, and the "69 tools" counts in `docs/TOOLS.md` and `README.md` match `allTools.length` (69 today, 37 of them write tools). Adding or renaming a tool then fails the test until the docs follow.
+- [x] Check `docs/TOOLS.md` against the tool registry in a test: every `allTools` name appears in the table exactly once with the right Read/Write access, and the "69 tools" counts in `docs/TOOLS.md` and `README.md` match `allTools.length` (69 today, 37 of them write tools). Adding or renaming a tool then fails the test until the docs follow.
 
 - [ ] Add a request timeout to Homebox calls: both `fetch` calls in `src/homebox/client.ts` (login and `request`) have none, so an unresponsive Homebox hangs the tool call until the client gives up. Use `AbortSignal.timeout(HOMEBOX_TIMEOUT_MS)` (new setting, e.g. 30 s default) and return an error that names Homebox as the slow party.
 
